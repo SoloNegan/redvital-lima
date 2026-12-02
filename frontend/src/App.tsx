@@ -5,11 +5,20 @@ import DashboardView from './views/DashboardView'
 import ObrasView from './views/ObrasView'
 import ExpedienteView from './views/ExpedienteView'
 import AlertasView from './views/AlertasView'
+import LoginView from './views/LoginView'
+import { DataProvider, useData } from './context/DataContext'
 
-export default function App() {
+function Plataforma() {
+  const { fuente, alerts } = useData()
   const [currentView, setCurrentView] = useState<View>('dashboard')
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false)
   const [selectedHospitalId, setSelectedHospitalId] = useState<string | null>('loayza')
+
+  if (!fuente) {
+    return <LoginView />
+  }
+
+  const pendientes = alerts.filter((a) => a.pending).length
 
   const handleViewExpediente = (id: string) => {
     setSelectedHospitalId(id)
@@ -27,11 +36,11 @@ export default function App() {
         onNavigate={setCurrentView}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((c) => !c)}
-        alertCount={7}
+        alertCount={pendientes}
       />
 
       <div className="flex-1 flex flex-col overflow-hidden">
-        <Navbar onAlertClick={handleAlertClick} alertCount={7} />
+        <Navbar onAlertClick={handleAlertClick} alertCount={pendientes} />
 
         <main className="flex-1 overflow-y-auto">
           <div className="max-w-[1360px] mx-auto px-6 py-5">
@@ -54,5 +63,13 @@ export default function App() {
         </main>
       </div>
     </div>
+  )
+}
+
+export default function App() {
+  return (
+    <DataProvider>
+      <Plataforma />
+    </DataProvider>
   )
 }

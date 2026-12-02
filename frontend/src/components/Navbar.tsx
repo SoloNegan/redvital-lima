@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { Bell, ChevronDown, Search } from 'lucide-react'
+import { Bell, ChevronDown, Search, LogOut } from 'lucide-react'
+import { useData } from '../context/DataContext'
 import type { DirisZone } from '../data'
 
 const dirisOptions: DirisZone[] = ['Lima Centro', 'Lima Norte', 'Lima Sur', 'Lima Este']
@@ -10,6 +11,10 @@ interface NavbarProps {
 }
 
 export default function Navbar({ onAlertClick, alertCount = 7 }: NavbarProps) {
+  const { usuario, fuente, cerrarSesion } = useData()
+  const nombre = usuario?.nombreCompleto ?? 'Funcionario DIRIS'
+  const rol = fuente === 'demo' ? 'Modo demostración' : usuario?.rol === 'ADMINISTRADOR' ? 'Administrador' : 'Funcionario DIRIS'
+  const iniciales = nombre.split(' ').filter(Boolean).slice(0, 2).map((p) => p[0]).join('').toUpperCase()
   const [selectedDiris, setSelectedDiris] = useState<DirisZone>('Lima Centro')
   const [dirisOpen, setDirisOpen] = useState(false)
 
@@ -18,7 +23,7 @@ export default function Navbar({ onAlertClick, alertCount = 7 }: NavbarProps) {
       {/* Greeting */}
       <div className="flex-1 min-w-0">
         <h2 className="text-sm font-semibold text-slate-800 truncate">
-          Bienvenido, Ing. Funcionario DIRIS
+          Bienvenido, {nombre}
         </h2>
         <p className="text-xs text-slate-400">
           {new Date().toLocaleDateString('es-PE', {
@@ -86,12 +91,20 @@ export default function Navbar({ onAlertClick, alertCount = 7 }: NavbarProps) {
       {/* User avatar */}
       <div className="flex items-center gap-2.5 pl-2 border-l border-slate-200">
         <div className="w-8 h-8 rounded-full bg-[#0B3B60] flex items-center justify-center text-white text-xs font-semibold flex-shrink-0">
-          FD
+          {iniciales}
         </div>
         <div className="hidden sm:block">
-          <div className="text-xs font-semibold text-slate-800 leading-tight">Funcionario DIRIS</div>
-          <div className="text-[10px] text-slate-400 leading-tight">Administrador</div>
+          <div className="text-xs font-semibold text-slate-800 leading-tight">{nombre}</div>
+          <div className="text-[10px] text-slate-400 leading-tight">{rol}</div>
         </div>
+        <button
+          onClick={cerrarSesion}
+          title="Cerrar sesión"
+          aria-label="Cerrar sesión"
+          className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors"
+        >
+          <LogOut className="w-4 h-4" />
+        </button>
       </div>
     </header>
   )

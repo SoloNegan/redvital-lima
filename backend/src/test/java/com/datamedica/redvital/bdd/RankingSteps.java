@@ -26,7 +26,7 @@ public class RankingSteps {
     public void losSiguientesHospitales(DataTable tabla) {
         for (Map<String, String> fila : tabla.asMaps()) {
             String nombre = fila.get("hospital");
-            double ia = Double.parseDouble(fila.get("indice"));
+            double ia = Double.parseDouble(fila.get("indice").replace(',', '.'));
             int poblacion = Integer.parseInt(fila.get("poblacion"));
             Hospital h = new Hospital(nombre, nombre, nombre, "Lima", "Centro", "Lima Centro", "II", poblacion,
                     "", 0, 0);

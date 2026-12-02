@@ -1,5 +1,8 @@
-import { useState } from 'react'
-import { X, ChevronDown, CalendarDays, DollarSign, FileText } from 'lucide-react'
+import { useRef, useState } from 'react'
+import { X, ChevronDown, CalendarDays, DollarSign, FileText, Loader2 } from 'lucide-react'
+import type { TipoIntervencion } from '../data'
+import { useData } from '../context/DataContext'
+import { ApiError } from '../services/api'
 
 interface NuevaObraModalProps {
   onClose: () => void
@@ -13,16 +16,18 @@ const TABS: { id: Tab; label: string; icon: React.ElementType }[] = [
   { id: 'estado', label: 'Estado y Trámite', icon: DollarSign },
 ]
 
-const hospitalOptions = [
-  'Hospital Arzobispo Loayza',
-  'Hospital San Juan de Lurigancho',
-  'Hospital Hipólito Unanue',
-  'Hospital Sergio Bernales',
-  'Hospital de Huaycán',
-  'Hospital María Auxiliadora',
-  'Hospital de Puente Piedra',
-  'Hospital Ate Vitarte',
-]
+/** Fase del expediente → etapa del backend (TipoEtapa). */
+const FASE_A_ETAPA: Record<string, string> = {
+  'Estudio de Perfil': 'APROBACION_TECNICA',
+  'Formulación del Expediente Técnico': 'APROBACION_TECNICA',
+  'Aprobación del Expediente Técnico': 'APROBACION_TECNICA',
+  'Proceso de Licitación (OSCE)': 'LICITACION',
+  'Firma de Contrato': 'LICITACION',
+  'Ejecución de Obra': 'EJECUCION',
+  'Adenda por Mayores Gastos': 'ADENDA',
+  'Recepción de Obra': 'RECEPCION',
+  Liquidación: 'RECEPCION',
+}
 
 const faseOptions = [
   'Estudio de Perfil',
@@ -60,7 +65,50 @@ const selectCls =
   'w-full px-3 py-2 text-sm text-slate-800 bg-slate-50 border border-slate-200 rounded-lg outline-none focus:border-[#0B3B60] focus:ring-2 focus:ring-[#0B3B60]/10 transition-all appearance-none cursor-pointer'
 
 export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
+  const { hospitals, registrarObra, fuente } = useData()
   const [activeTab, setActiveTab] = useState<Tab>('datos')
+  const [avance, setAvance] = useState(0)
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const formRef = useRef<HTMLFormElement>(null)
+
+  const guardar = async () => {
+    const form = formRef.current
+    if (!form) return
+    const d = new FormData(form)
+    const texto = (k: string) => String(d.get(k) ?? '').trim()
+    const faltantes = [
+      ['hospitalId', 'hospital'], ['cui', 'código CUI'], ['contratista', 'contratista'], ['tipo', 'tipo de intervención'],
+      ['fechaFinEstimada', 'fecha estimada de entrega'], ['montoAsignado', 'presupuesto asignado'],
+    ].filter(([k]) => !texto(k)).map(([, etiqueta]) => etiqueta)
+    if (faltantes.length) {
+      setError(`Complete: ${faltantes.join(', ')}.`)
+      return
+    }
+    setEnviando(true)
+    setError(null)
+    try {
+      await registrarObra({
+        cui: texto('cui').toUpperCase(),
+        hospitalId: texto('hospitalId'),
+        tipo: texto('tipo') as TipoIntervencion,
+        fechaFinEstimada: texto('fechaFinEstimada'),
+        montoAsignado: Number(texto('montoAsignado')),
+        montoEjecutado: Number(texto('montoEjecutado') || 0),
+        contratista: texto('contratista'),
+        supervisor: texto('supervisor'),
+        avanceFisico: avance,
+        etapa: FASE_A_ETAPA[texto('fase')],
+        diasEnEtapa: Number(texto('diasSinAvance') || 0),
+      })
+      onClose()
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 403) setError('Solo un administrador puede registrar obras.')
+      else setError(e instanceof Error ? e.message : 'No se pudo registrar la obra.')
+    } finally {
+      setEnviando(false)
+    }
+  }
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -118,9 +166,8 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
         </div>
 
         {/* Body */}
-        <div className="flex-1 overflow-y-auto px-6 py-5">
-          {activeTab === 'datos' && (
-            <div className="space-y-4">
+        <form ref={formRef} onSubmit={(e) => e.preventDefault()} className="flex-1 overflow-y-auto px-6 py-5">
+          <div className={activeTab === 'datos' ? 'space-y-4' : 'hidden'}>
               <Field label="Nombre de la Obra" required>
                 <input
                   type="text"
@@ -131,10 +178,10 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Hospital Asignado" required>
                   <div className="relative">
-                    <select className={selectCls}>
+                    <select name="hospitalId" className={selectCls}>
                       <option value="">Seleccionar hospital…</option>
-                      {hospitalOptions.map((h) => (
-                        <option key={h}>{h}</option>
+                      {hospitals.map((h) => (
+                        <option key={h.id} value={h.id}>{h.name}</option>
                       ))}
                     </select>
                     <ChevronDown className="absolute right-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-slate-400 pointer-events-none" />
@@ -144,7 +191,8 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                   <input
                     type="text"
                     className={inputCls}
-                    placeholder="CUI-XXXXXXX"
+                    name="cui"
+                    placeholder="CUI-0000000"
                   />
                 </Field>
               </div>
@@ -153,6 +201,7 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                   <input
                     type="text"
                     className={inputCls}
+                    name="contratista"
                     placeholder="Razón social del contratista"
                   />
                 </Field>
@@ -160,6 +209,7 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                   <input
                     type="text"
                     className={inputCls}
+                    name="supervisor"
                     placeholder="Nombre y cargo"
                   />
                 </Field>
@@ -182,16 +232,14 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                 />
               </Field>
             </div>
-          )}
 
-          {activeTab === 'cronograma' && (
-            <div className="space-y-4">
+          <div className={activeTab === 'cronograma' ? 'space-y-4' : 'hidden'}>
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Fecha de Inicio" required>
                   <input type="date" className={inputCls} />
                 </Field>
                 <Field label="Fecha Estimada de Entrega" required>
-                  <input type="date" className={inputCls} />
+                  <input type="date" name="fechaFinEstimada" className={inputCls} />
                 </Field>
               </div>
               <div className="grid grid-cols-2 gap-4">
@@ -199,6 +247,8 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                   <input
                     type="number"
                     className={inputCls}
+                    name="montoAsignado"
+                    min="1"
                     placeholder="0.00"
                     step="1000"
                   />
@@ -207,6 +257,8 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                   <input
                     type="number"
                     className={inputCls}
+                    name="montoEjecutado"
+                    min="0"
                     placeholder="0.00"
                     step="1000"
                   />
@@ -218,10 +270,12 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                     type="range"
                     min="0"
                     max="100"
-                    defaultValue="0"
+                    name="avance"
+                    value={avance}
+                    onChange={(e) => setAvance(Number(e.target.value))}
                     className="flex-1 accent-[#0B3B60]"
                   />
-                  <span className="text-sm font-semibold text-slate-700 w-10 text-right">0%</span>
+                  <span className="text-sm font-semibold text-slate-700 w-10 text-right">{avance}%</span>
                 </div>
               </Field>
               <div className="p-4 bg-amber-50 border border-amber-200 rounded-xl">
@@ -232,13 +286,11 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                 </p>
               </div>
             </div>
-          )}
 
-          {activeTab === 'estado' && (
-            <div className="space-y-4">
+          <div className={activeTab === 'estado' ? 'space-y-4' : 'hidden'}>
               <Field label="Fase Actual del Expediente" required>
                 <div className="relative">
-                  <select className={selectCls}>
+                  <select name="fase" className={selectCls}>
                     <option value="">Seleccionar fase actual…</option>
                     {faseOptions.map((f) => (
                       <option key={f}>{f}</option>
@@ -252,6 +304,7 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                   <input
                     type="number"
                     className={inputCls}
+                    name="diasSinAvance"
                     placeholder="0"
                     min="0"
                   />
@@ -298,8 +351,7 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
                 </div>
               </Field>
             </div>
-          )}
-        </div>
+        </form>
 
         {/* Footer */}
         <div className="px-6 py-4 border-t border-slate-100 bg-slate-50/50 flex items-center justify-between gap-3">
@@ -315,6 +367,10 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
               />
             ))}
           </div>
+          {error && <p role="alert" className="text-xs text-red-600 flex-1 text-right">{error}</p>}
+          {!error && fuente === 'demo' && (
+            <p className="text-[11px] text-slate-400 flex-1 text-right">Modo demostración: la obra no se guarda en el servidor</p>
+          )}
           <div className="flex gap-3 ml-auto">
             <button
               onClick={onClose}
@@ -331,8 +387,11 @@ export default function NuevaObraModal({ onClose }: NuevaObraModalProps) {
               </button>
             ) : (
               <button
-                className="px-5 py-2 text-sm font-semibold text-white bg-[#0B3B60] rounded-lg hover:bg-[#0d4575] transition-colors flex items-center gap-2"
+                onClick={guardar}
+                disabled={enviando}
+                className="px-5 py-2 text-sm font-semibold text-white bg-[#0B3B60] rounded-lg hover:bg-[#0d4575] disabled:opacity-60 transition-colors flex items-center gap-2"
               >
+                {enviando && <Loader2 className="w-4 h-4 animate-spin" />}
                 <span>Guardar y Calcular Criticidad</span>
               </button>
             )}

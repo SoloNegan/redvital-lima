@@ -11,7 +11,7 @@ import {
   Users,
   Megaphone,
 } from 'lucide-react'
-import { alerts, hospitals } from '../data'
+import { useData } from '../context/DataContext'
 import type { Alert } from '../data'
 
 interface AlertasViewProps {
@@ -25,8 +25,18 @@ const ALERT_ICONS = {
   'Sin Avance': Zap,
 }
 
-function AlertCard({ alert, onAction }: { alert: Alert; onAction: () => void }) {
-  const [resolved, setResolved] = useState(!alert.pending)
+function AlertCard({ alert, onAction, onReview }: { alert: Alert; onAction: () => void; onReview: () => Promise<void> }) {
+  const [guardando, setGuardando] = useState(false)
+  const resolved = !alert.pending
+
+  const revisar = async () => {
+    setGuardando(true)
+    try {
+      await onReview()
+    } catch {
+      setGuardando(false)
+    }
+  }
   const Icon = ALERT_ICONS[alert.type]
 
   const severityStyles = {
@@ -102,7 +112,8 @@ function AlertCard({ alert, onAction }: { alert: Alert; onAction: () => void }) 
           </button>
           <span className="text-slate-200">|</span>
           <button
-            onClick={() => setResolved(true)}
+            onClick={revisar}
+            disabled={guardando}
             className="flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-emerald-600 transition-colors"
           >
             <CheckCircle2 className="w-3 h-3" />
@@ -114,34 +125,10 @@ function AlertCard({ alert, onAction }: { alert: Alert; onAction: () => void }) 
   )
 }
 
-const RECOMMENDATIONS = [
-  {
-    id: 'rec-1',
-    hospital: hospitals.find((h) => h.id === 'sjl')!,
-    reason: 'Retraso de 145 días afecta a más de 412,000 habitantes potenciales',
-    action: 'Priorizar intervención y notificar a Gerente DIRIS Lima Este',
-    priority: 'URGENTE',
-    icon: Users,
-  },
-  {
-    id: 'rec-2',
-    hospital: hospitals.find((h) => h.id === 'loayza')!,
-    reason: 'Adenda legal detenida 45 días en OGA-MINSA bloquea todo el expediente',
-    action: 'Escalar a Director General MINSA para destrabe administrativo',
-    priority: 'URGENTE',
-    icon: Megaphone,
-  },
-  {
-    id: 'rec-3',
-    hospital: hospitals.find((h) => h.id === 'auxiliadora')!,
-    reason: 'Segunda licitación declarada desierta. Riesgo de pérdida de presupuesto asignado',
-    action: 'Revisar bases de licitación y convocar proceso simplificado',
-    priority: 'ALTO',
-    icon: Zap,
-  },
-]
+const ICONOS_RECOMENDACION = [Users, Megaphone, Zap]
 
 export default function AlertasView({ onViewExpediente }: AlertasViewProps) {
+  const { alerts, recomendaciones, revisarAlerta } = useData()
   const [showResolved, setShowResolved] = useState(false)
   const pendingAlerts = alerts.filter((a) => a.pending)
   const allAlerts = showResolved ? alerts : pendingAlerts
@@ -213,6 +200,7 @@ export default function AlertasView({ onViewExpediente }: AlertasViewProps) {
                 key={alert.id}
                 alert={alert}
                 onAction={() => onViewExpediente(alert.hospitalId)}
+                onReview={() => revisarAlerta(alert.id)}
               />
             ))
           )}
@@ -240,8 +228,8 @@ export default function AlertasView({ onViewExpediente }: AlertasViewProps) {
             </p>
           </div>
 
-          {RECOMMENDATIONS.map((rec) => {
-            const Icon = rec.icon
+          {recomendaciones.map((rec, i) => {
+            const Icon = ICONOS_RECOMENDACION[i % ICONOS_RECOMENDACION.length]
             return (
               <div key={rec.id} className="bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden">
                 <div className="p-4">
@@ -251,7 +239,7 @@ export default function AlertasView({ onViewExpediente }: AlertasViewProps) {
                     </div>
                     <div className="flex-1 min-w-0">
                       <div className="flex items-center gap-2">
-                        <p className="text-xs font-bold text-slate-800">{rec.hospital.name}</p>
+                        <p className="text-xs font-bold text-slate-800">{rec.hospitalName}</p>
                         <span className={`text-[9px] font-bold px-1.5 py-0.5 rounded-full ${
                           rec.priority === 'URGENTE' ? 'bg-red-100 text-red-700' : 'bg-amber-100 text-amber-700'
                         }`}>
@@ -270,7 +258,7 @@ export default function AlertasView({ onViewExpediente }: AlertasViewProps) {
                 </div>
                 <div className="flex items-center gap-3 px-4 py-2.5 bg-slate-50/80 border-t border-slate-100">
                   <button
-                    onClick={() => onViewExpediente(rec.hospital.id)}
+                    onClick={() => onViewExpediente(rec.hospitalId)}
                     className="flex items-center gap-1.5 text-xs font-semibold text-[#0B3B60] hover:underline transition-colors"
                   >
                     Destrabar Trámite / Ver Expediente

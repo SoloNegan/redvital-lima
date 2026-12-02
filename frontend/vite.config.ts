@@ -14,4 +14,7 @@ export default defineConfig({
     // En desarrollo, las llamadas a /api se envían al backend Spring Boot
     proxy: { '/api': 'http://localhost:8080' },
   },
+  preview: {
+    proxy: { '/api': 'http://localhost:8080' },
+  },
 })

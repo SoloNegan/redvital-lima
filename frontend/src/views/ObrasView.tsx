@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Search, Plus, MoreVertical, Edit3, GitBranch, Paperclip, ChevronUp, ChevronDown } from 'lucide-react'
-import { obras } from '../data'
+import { useData } from '../context/DataContext'
 import type { ObraStatus, TipoIntervencion } from '../data'
 import NuevaObraModal from '../components/NuevaObraModal'
 
@@ -80,6 +80,7 @@ type SortDir = 'asc' | 'desc'
 const ALL_STATUSES: ObraStatus[] = ['En Ejecución', 'Paralizada', 'En Arbitraje', 'Trámite Detenido']
 
 export default function ObrasView({ onViewExpediente }: ObrasViewProps) {
+  const { obras } = useData()
   const [search, setSearch] = useState('')
   const [statusFilter, setStatusFilter] = useState<ObraStatus | 'Todos'>('Todos')
   const [showModal, setShowModal] = useState(false)

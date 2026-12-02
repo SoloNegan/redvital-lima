@@ -9,7 +9,7 @@ import {
 } from 'lucide-react'
 import KPICard from '../components/KPICard'
 import LimaMap from '../components/LimaMap'
-import { hospitals } from '../data'
+import { useData } from '../context/DataContext'
 import type { CriticalityLevel, DirisZone } from '../data'
 
 interface DashboardViewProps {
@@ -46,6 +46,7 @@ function ScoreBadge({ score }: { score: number }) {
 type LevelFilter = 'Todos' | 'I' | 'II' | 'III'
 
 export default function DashboardView({ onViewExpediente }: DashboardViewProps) {
+  const { hospitals } = useData()
   const [dirisFilter, setDirisFilter] = useState<DirisZone | 'Todos'>('Todos')
   const [levelFilter, setLevelFilter] = useState<LevelFilter>('Todos')
   const [critFilter, setCritFilter] = useState<CriticalityLevel | 'Todos'>('Todos')

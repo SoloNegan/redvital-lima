@@ -11,7 +11,7 @@ import {
   TrendingUp,
   ChevronLeft,
 } from 'lucide-react'
-import { hospitals, obras } from '../data'
+import { useData } from '../context/DataContext'
 
 interface ExpedienteViewProps {
   hospitalId: string | null
@@ -97,6 +97,7 @@ function BarChart({ data }: { data: { label: string; value: number; color: strin
 }
 
 export default function ExpedienteView({ hospitalId, onBack }: ExpedienteViewProps) {
+  const { hospitals, obras } = useData()
   const [activePhotoTab, setActivePhotoTab] = useState<'fotos' | 'informes'>('fotos')
 
   const hospital = hospitals.find((h) => h.id === hospitalId) ?? hospitals[0]

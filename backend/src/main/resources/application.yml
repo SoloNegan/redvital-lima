@@ -1,0 +1,54 @@
+spring:
+  application:
+    name: redvital-api
+  datasource:
+    url: ${DB_URL:jdbc:h2:mem:redvital;DB_CLOSE_DELAY=-1;MODE=PostgreSQL;DATABASE_TO_LOWER=TRUE}
+    username: ${DB_USER:sa}
+    password: ${DB_PASSWORD:}
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:create-drop}
+    open-in-view: true
+    properties:
+      hibernate:
+        format_sql: false
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 12MB
+  jackson:
+    serialization:
+      write-dates-as-timestamps: false
+
+server:
+  port: ${PORT:8080}
+
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    operations-sorter: method
+
+redvital:
+  jwt:
+    # Solo para desarrollo: en producción definir la variable de entorno JWT_SECRET (mínimo 32 caracteres).
+    secret: ${JWT_SECRET:redvital-lima-clave-de-desarrollo-cambiar-en-produccion-2025}
+    expiracion-horas: 8
+  cors:
+    origenes: ${CORS_ORIGENES:http://localhost:5173,http://localhost:4173}
+  evidencias:
+    directorio: ${EVIDENCIAS_DIR:./data/evidencias}
+  seed:
+    password: ${SEED_PASSWORD:RedVital2025!}
+
+---
+spring:
+  config:
+    activate:
+      on-profile: postgres
+  datasource:
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/redvital}
+    username: ${DB_USER:redvital}
+    password: ${DB_PASSWORD:redvital}
+  jpa:
+    hibernate:
+      ddl-auto: ${DDL_AUTO:update}

@@ -1,0 +1,33 @@
+# Levanta PostgreSQL y la API con el perfil "postgres".
+#   docker compose up --build
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: redvital
+      POSTGRES_USER: redvital
+      POSTGRES_PASSWORD: redvital
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+  api:
+    build: ./backend
+    depends_on:
+      - db
+    environment:
+      SPRING_PROFILES_ACTIVE: postgres
+      DB_URL: jdbc:postgresql://db:5432/redvital
+      DB_USER: redvital
+      DB_PASSWORD: redvital
+      JWT_SECRET: ${JWT_SECRET:-cambie-esta-clave-por-una-de-al-menos-32-caracteres}
+      EVIDENCIAS_DIR: /data/evidencias
+    ports:
+      - "8080:8080"
+    volumes:
+      - evidencias:/data/evidencias
+
+volumes:
+  pgdata:
+  evidencias:

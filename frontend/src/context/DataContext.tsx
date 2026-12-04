@@ -55,7 +55,8 @@ const RECOMENDACIONES_DEMO: api.Recomendacion[] = [
 const DataContext = createContext<DataContextValue | null>(null)
 
 export function DataProvider({ children }: { children: ReactNode }) {
-  const [fuente, setFuente] = useState<Fuente | null>(null)
+  // VITE_DEMO=true (GitHub Pages) abre directo en modo demostración, sin backend
+  const [fuente, setFuente] = useState<Fuente | null>(import.meta.env.VITE_DEMO === 'true' ? 'demo' : null)
   const [usuario, setUsuario] = useState<api.UsuarioApi | null>(null)
   const [hospitals, setHospitals] = useState<Hospital[]>(local.hospitals)
   const [obras, setObras] = useState<Obra[]>(local.obras)

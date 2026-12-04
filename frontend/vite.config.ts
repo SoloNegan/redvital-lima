@@ -5,6 +5,8 @@ import path from 'node:path'
 
 // https://vitejs.dev/config/
 export default defineConfig({
+  // En GitHub Pages la app vive en /redvital-lima/
+  base: process.env.VITE_BASE ?? '/',
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { '@': path.resolve(__dirname, './src') },

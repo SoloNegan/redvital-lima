@@ -1,4 +1,5 @@
 name: Publicar demo en GitHub Pages
+# Demo pública: https://solonegan.github.io/redvital-lima/
 
 on:
   push:
